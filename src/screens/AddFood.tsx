@@ -59,7 +59,7 @@ export function AddFood() {
               ]}
             />
           </div>
-          {tab === 'foods' && <FoodPicker foods={app.foods} onPick={(food) => setPicked({ kind: 'food', food })} />}
+          {tab === 'foods' && <FoodPicker onPick={(food) => setPicked({ kind: 'food', food })} />}
           {tab === 'recipes' && <RecipeList onPick={(recipe) => setPicked({ kind: 'recipe', recipe })} />}
           {tab === 'custom' && <CustomFoodForm onCreated={(food) => setPicked({ kind: 'food', food })} />}
         </>
@@ -184,16 +184,26 @@ function CustomFoodForm({ onCreated }: { onCreated: (f: Food) => void }) {
   const [name, setName] = useState('')
   const [v, setV] = useState({ kcal: '', protein: '', carbs: '', fat: '' })
   const num = (s: string) => Number(s.replace(',', '.')) || 0
-  const valid = name.trim() !== '' && num(v.kcal) > 0
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const valid = name.trim() !== '' && num(v.kcal) > 0 && num(v.kcal) < 1000
 
-  function submit(e: FormEvent) {
+  async function submit(e: FormEvent) {
     e.preventDefault()
-    const food = addCustomFood({
-      name: name.trim(),
-      per100g: { kcal: num(v.kcal), protein: num(v.protein), carbs: num(v.carbs), fat: num(v.fat) },
-      portions: [],
-    })
-    onCreated(food)
+    setBusy(true)
+    setError(null)
+    try {
+      const food = await addCustomFood({
+        name: name.trim(),
+        per100g: { kcal: num(v.kcal), protein: num(v.protein), carbs: num(v.carbs), fat: num(v.fat) },
+        portions: [],
+      })
+      onCreated(food)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not save this food')
+    } finally {
+      setBusy(false)
+    }
   }
 
   return (
@@ -216,8 +226,9 @@ function CustomFoodForm({ onCreated }: { onCreated: (f: Food) => void }) {
           </Field>
         ))}
       </div>
-      <Button type="submit" full disabled={!valid}>
-        Save and continue
+      {error && <p className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700 ring-1 ring-rose-200">{error}</p>}
+      <Button type="submit" full disabled={!valid || busy}>
+        {busy ? 'Saving…' : 'Save and continue'}
       </Button>
     </form>
   )

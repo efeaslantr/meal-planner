@@ -2,7 +2,7 @@
 
 Plan your daily and weekly meals and see calories, protein, carbs and fat add up as you go. Built for people who train or diet.
 
-> Status: **Phase C, accounts and database.** Sign-up, sign-in and your profile and daily target are stored in Supabase. Foods, recipes and the meal plan still use sample data in the browser; they move to the database in the next phases.
+> Status: **Phase D, food search.** Accounts, profiles, targets and foods are stored in Supabase, and food search uses USDA FoodData Central. Recipes and the meal plan still live in the browser; they move to the database in the next phases.
 
 ## Features in this phase
 
@@ -35,6 +35,17 @@ npm run build    # production build in dist/
 3. Copy `.env.example` to `.env.local` and fill in the Project URL and anon key. Without them the app runs in **demo mode** on sample data.
 
 `supabase/tests/rls_check.sql` checks the security rules on a local Postgres.
+
+## Food data
+
+Search goes through our own Vercel Function, `api/foods.ts`, so the USDA key never reaches the browser. A food you pick is saved once into the shared `foods` table, so later lookups don't call USDA again. Data: [USDA FoodData Central](https://fdc.nal.usda.gov/) (public domain, CC0).
+
+Server-only environment variables (Vercel, never prefixed with `VITE_`):
+
+| Name | Where to get it |
+| --- | --- |
+| `USDA_API_KEY` | https://fdc.nal.usda.gov/api-key-signup |
+| `SUPABASE_SERVICE_ROLE_KEY` | Supabase → Project Settings → API Keys → secret / service_role |
 
 ## Deployment
 

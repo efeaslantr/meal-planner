@@ -9,7 +9,10 @@ export type Macros = {
 export type Portion = { label: string; grams: number }
 
 export type Food = {
+  /** database id; "usda:<fdcId>" for a search result that is not saved yet */
   id: string
+  /** USDA fdcId or Open Food Facts barcode */
+  sourceId?: string
   name: string
   brand?: string
   source: 'usda' | 'off' | 'custom'

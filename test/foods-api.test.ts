@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { macrosPer100g, normalise, portionsOf, tidyName, type UsdaFood } from './foods'
+import { macrosPer100g, normalise, portionsOf, tidyName, type UsdaFood } from '../api/foods'
 
 // Shapes follow FoodData Central: search results use nutrientId/value, food details use nutrient.id/amount.
 

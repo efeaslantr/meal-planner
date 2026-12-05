@@ -24,8 +24,13 @@ React 19 · TypeScript · Vite · Tailwind CSS 4 · React Router · vite-plugin-
 ```bash
 npm install
 npm run dev      # http://localhost:5173
+npm test         # nutrition maths tests (Vitest)
 npm run build    # production build in dist/
 ```
+
+## Deployment
+
+The app is hosted on Vercel. Every push to `main` goes live, and every pull request gets its own preview link, posted on the PR. `vercel.json` sends all routes to `index.html` so links such as `/week` work after a page reload.
 
 ## Project structure
 

@@ -1,9 +1,11 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Navigate, useNavigate } from 'react-router-dom'
 import { MacroTiles } from '../components/Macros'
 import { Button, Card, Field, Input, Segmented, Select } from '../components/ui'
 import { ACTIVITY_OPTIONS } from '../data/options'
 import type { ActivityLevel, Profile } from '../data/types'
+import { ageFrom, todayKey } from '../lib/date'
+import { isProfileValid } from '../lib/profile'
 import { bmr, dailyTarget, fmtKcal, targetWarning, tdee } from '../lib/nutrition'
 import { useApp } from '../state/useApp'
 
@@ -11,7 +13,7 @@ import { useApp } from '../state/useApp'
 /** Profile form shared by onboarding and the profile screen. */
 export function ProfileForm({ value, onChange }: { value: Profile; onChange: (p: Profile) => void }) {
   const set = <K extends keyof Profile>(k: K, v: Profile[K]) => onChange({ ...value, [k]: v })
-  const num = (s: string) => (s === '' ? 0 : Number(s))
+  const num = (s: string) => (s === '' ? 0 : Number(s.replace(',', '.')) || 0)
   return (
     <div className="space-y-4">
       <Field label="Sex" hint="Used only for the calorie formula.">
@@ -24,10 +26,15 @@ export function ProfileForm({ value, onChange }: { value: Profile; onChange: (p:
           ]}
         />
       </Field>
-      <div className="grid grid-cols-3 gap-3">
-        <Field label="Age">
-          <Input inputMode="numeric" value={value.age || ''} onChange={(e) => set('age', num(e.target.value))} />
-        </Field>
+      <Field label="Birth date" hint={value.age ? `${value.age} years old` : undefined}>
+        <Input
+          type="date"
+          max={todayKey()}
+          value={value.birthDate}
+          onChange={(e) => onChange({ ...value, birthDate: e.target.value, age: ageFrom(e.target.value) })}
+        />
+      </Field>
+      <div className="grid grid-cols-2 gap-3">
         <Field label="Height (cm)">
           <Input inputMode="numeric" value={value.heightCm || ''} onChange={(e) => set('heightCm', num(e.target.value))} />
         </Field>
@@ -60,9 +67,8 @@ export function ProfileForm({ value, onChange }: { value: Profile; onChange: (p:
 }
 
 export function TargetSummary({ profile }: { profile: Profile }) {
-  const valid = profile.age >= 18 && profile.heightCm > 0 && profile.weightKg > 0
-  if (!valid) {
-    return <p className="text-sm text-slate-500">Enter your details to see a suggested target. This app is for adults (18+).</p>
+  if (!isProfileValid(profile)) {
+    return <p className="text-sm text-slate-500">Enter your details to see a suggested target. This app is for adults (18+); height 100–250 cm, weight 30–300 kg.</p>
   }
   const warning = targetWarning(profile)
   return (
@@ -78,10 +84,24 @@ export function TargetSummary({ profile }: { profile: Profile }) {
 }
 
 export function Onboarding() {
-  const { profile, completeOnboarding } = useApp()
+  const { profile, saveProfile, signedIn, onboarded } = useApp()
   const navigate = useNavigate()
   const [draft, setDraft] = useState<Profile>(profile)
-  const valid = draft.age >= 18 && draft.heightCm > 0 && draft.weightKg > 0
+  const [consent, setConsent] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  if (!signedIn) return <Navigate to="/login" replace />
+  if (onboarded) return <Navigate to="/" replace />
+
+  async function start() {
+    setBusy(true)
+    setError(null)
+    const res = await saveProfile(draft, true)
+    setBusy(false)
+    if (res.ok) navigate('/')
+    else setError(res.message)
+  }
 
   return (
     <div>
@@ -93,16 +113,15 @@ export function Onboarding() {
         <h2 className="mb-3 font-semibold">Your suggested daily target</h2>
         <TargetSummary profile={draft} />
       </Card>
-      <Button
-        full
-        className="mt-6"
-        disabled={!valid}
-        onClick={() => {
-          completeOnboarding(draft)
-          navigate('/')
-        }}
-      >
-        Start planning
+      <label className="mt-6 flex items-start gap-3 text-sm text-slate-600">
+        <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-brand-600" />
+        <span>
+          I agree that this app stores my body measurements and goal to calculate my targets. Only I can see them.
+        </span>
+      </label>
+      {error && <p className="mt-4 rounded-xl bg-rose-50 p-3 text-sm text-rose-700 ring-1 ring-rose-200">{error}</p>}
+      <Button full className="mt-6" disabled={!isProfileValid(draft) || !consent || busy} onClick={start}>
+        {busy ? 'Saving…' : 'Start planning'}
       </Button>
     </div>
   )

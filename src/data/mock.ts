@@ -46,6 +46,7 @@ export const MOCK_RECIPES: Recipe[] = [
 export const MOCK_PROFILE: Profile = {
   name: 'Efe',
   sex: 'male',
+  birthDate: '2001-06-15',
   age: 25,
   heightCm: 180,
   weightKg: 80,

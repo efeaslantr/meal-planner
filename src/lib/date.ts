@@ -42,3 +42,11 @@ export function relativeLabel(key: DateKey): string {
   if (key === addDays(today, 1)) return 'Tomorrow'
   return label(key, { weekday: 'long' })
 }
+
+/** Age in whole years on a given day (default: today). */
+export function ageFrom(birthDate: string, on: DateKey = todayKey()): number {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(birthDate)) return 0
+  const [by, bm, bd] = birthDate.split('-').map(Number)
+  const [y, m, d] = on.split('-').map(Number)
+  return y - by - (m < bm || (m === bm && d < bd) ? 1 : 0)
+}

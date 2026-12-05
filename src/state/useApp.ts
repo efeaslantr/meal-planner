@@ -1,13 +1,16 @@
 import { createContext, useContext } from 'react'
-import type { DateKey, Food, MealEntry, Profile, Recipe } from '../data/types'
-import type { dailyTarget } from '../lib/nutrition'
+import type { DateKey, Food, Macros, MealEntry, Profile, Recipe } from '../data/types'
 
-/**
- * In-memory app state for the phase A prototype.
- * Phase C replaces this with Supabase; the screens keep using the same hook.
- */
+export type AuthMode = 'signin' | 'signup'
+export type AuthResult = { ok: true; needsEmailConfirm?: boolean } | { ok: false; message: string }
+
 export type AppState = {
+  /** true while the session and profile are being loaded */
+  loading: boolean
+  /** no database configured: sample data only */
+  demo: boolean
   signedIn: boolean
+  email: string | null
   onboarded: boolean
   profile: Profile
   foods: Food[]
@@ -16,11 +19,11 @@ export type AppState = {
   selectedDate: DateKey
   foodMap: Map<string, Food>
   recipeMap: Map<string, Recipe>
-  target: ReturnType<typeof dailyTarget>
-  signIn: () => void
-  signOut: () => void
-  completeOnboarding: (p: Profile) => void
-  updateProfile: (p: Profile) => void
+  target: Macros
+  authenticate: (mode: AuthMode, email: string, password: string) => Promise<AuthResult>
+  signOut: () => Promise<void>
+  /** saves profile + today's target; consent = true only from onboarding */
+  saveProfile: (p: Profile, consent: boolean) => Promise<{ ok: true } | { ok: false; message: string }>
   setSelectedDate: (d: DateKey) => void
   addEntry: (date: DateKey, entry: Omit<MealEntry, 'id'>) => void
   removeEntry: (date: DateKey, id: string) => void

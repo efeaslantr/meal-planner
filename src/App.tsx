@@ -13,10 +13,19 @@ import { useApp } from './state/useApp'
 
 /** Sends signed-out users to /login and new users to /onboarding. */
 function Guard({ children }: { children: ReactNode }) {
-  const { signedIn, onboarded } = useApp()
+  const { signedIn, onboarded, loading } = useApp()
+  if (loading) return <Splash />
   if (!signedIn) return <Navigate to="/login" replace />
   if (!onboarded) return <Navigate to="/onboarding" replace />
   return children
+}
+
+function Splash() {
+  return (
+    <div className="flex min-h-dvh items-center justify-center">
+      <img src="/pwa-192.png" alt="Loading" className="h-14 w-14 animate-pulse rounded-2xl" />
+    </div>
+  )
 }
 
 export default function App() {

@@ -35,6 +35,9 @@ export type MealEntry =
   | { id: string; meal: MealType; kind: 'food'; foodId: string; grams: number }
   | { id: string; meal: MealType; kind: 'recipe'; recipeId: string; servings: number }
 
+/** A meal entry before it has an id (Omit on each member, so food and recipe fields stay apart). */
+export type NewMealEntry = MealEntry extends infer E ? (E extends MealEntry ? Omit<E, 'id'> : never) : never
+
 /** ISO date string, e.g. "2026-12-05". */
 export type DateKey = string
 

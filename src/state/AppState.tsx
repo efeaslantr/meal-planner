@@ -1,12 +1,13 @@
 import type { Session } from '@supabase/supabase-js'
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { MOCK_FOODS, MOCK_PROFILE, MOCK_RECIPES, mockPlan } from '../data/mock'
 import type { DateKey, Food, MealEntry, Profile, Recipe } from '../data/types'
-import { addDays, todayKey } from '../lib/date'
+import { addDays, todayKey, weekOf } from '../lib/date'
 import { newId } from '../lib/id'
 import { dailyTarget } from '../lib/nutrition'
 import { saveUsda, searchUsda } from '../lib/foodsApi'
 import { insertCustomFood, loadCustomFoods } from '../lib/foodsRepo'
+import { deleteEntry, insertEntry, loadPlan } from '../lib/planRepo'
 import { loadProfile, saveProfileAndTarget } from '../lib/profileRepo'
 import { deleteRecipeRow, loadRecipes, saveRecipeRow } from '../lib/recipesRepo'
 import { supabase } from '../lib/supabase'
@@ -16,10 +17,14 @@ const EMPTY_PROFILE: Profile = { name: '', sex: 'male', birthDate: '', age: 0, h
 
 /**
  * App state. Accounts and profiles live in Supabase (phase C).
- * Custom foods, saved USDA foods (phase D) and recipes (phase E) live in the database too.
- * The meal plan is still in memory; it moves to the database in phase F.
+ * Custom foods, saved USDA foods (phase D), recipes (phase E) and the meal plan (phase F) live in the database too.
+ * Meal entries are added and removed in the screen first, then saved; if saving fails the change is undone
+ * and `syncError` explains why. That keeps the daily totals instant.
  * Without Supabase env vars the whole app runs in demo mode on sample data.
  */
+/** Database ids are numbers; ids made in the browser (still saving, or demo) are not. */
+const isDbId = (id: string) => /^\d+$/.test(id)
+
 /** Adds foods that are not loaded yet (by id), keeping the ones already there. */
 function mergeFoods(prev: Food[], more: Food[]): Food[] {
   const known = new Set(prev.map((f) => f.id))
@@ -39,6 +44,9 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   const [recipes, setRecipes] = useState<Recipe[]>(demo ? MOCK_RECIPES : [])
   const [plan, setPlan] = useState<Record<DateKey, MealEntry[]>>(() => (demo ? mockPlan(todayKey(), addDays) : {}))
   const [selectedDate, setSelectedDate] = useState<DateKey>(todayKey())
+  const [syncError, setSyncError] = useState<string | null>(null)
+  // Weeks (by their Monday) already loaded for the current user, so moving between days doesn't refetch.
+  const loadedWeeks = useRef<{ userId: string | null; weeks: Set<DateKey> }>({ userId: null, weeks: new Set() })
 
   // Follow the Supabase session (sign in, sign out, token refresh, other tabs).
   useEffect(() => {
@@ -77,6 +85,32 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       cancelled = true
     }
   }, [userId])
+
+  // Load the meal plan for the week being looked at.
+  const weekStart = weekOf(selectedDate)[0]
+  useEffect(() => {
+    if (!supabase || !userId || demo) return
+    if (loadedWeeks.current.userId !== userId) loadedWeeks.current = { userId, weeks: new Set() }
+    const weeks = loadedWeeks.current.weeks
+    if (weeks.has(weekStart)) return
+    weeks.add(weekStart)
+    loadPlan(supabase, userId, weekStart, addDays(weekStart, 6))
+      .then(({ plan: days, foods: used }) => {
+        if (loadedWeeks.current.userId !== userId) return
+        setFoods((prev) => mergeFoods(prev, used))
+        // entries still being saved (browser ids) stay; everything else comes from the database
+        setPlan((prev) => {
+          const next = { ...prev }
+          for (const d of Object.keys(days)) next[d] = [...days[d], ...(prev[d] ?? []).filter((e) => !isDbId(e.id))]
+          return next
+        })
+      })
+      .catch((e) => {
+        weeks.delete(weekStart)
+        console.error('Could not load meal plan', e)
+        setSyncError('Could not load your meals. Check your connection and try again.')
+      })
+  }, [userId, weekStart, demo])
 
   const savedProfile = loaded.userId === userId ? loaded.profile : null
   const loading = !sessionChecked || (!demo && userId !== null && loaded.userId !== userId)
@@ -122,6 +156,8 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
           setFoods([])
           setRecipes([])
           setPlan({})
+          setSyncError(null)
+          loadedWeeks.current = { userId: null, weeks: new Set() }
         }
       },
 
@@ -140,9 +176,44 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       },
 
       setSelectedDate,
-      addEntry: (date, entry) =>
-        setPlan((prev) => ({ ...prev, [date]: [...(prev[date] ?? []), { ...entry, id: newId('e') } as MealEntry] })),
-      removeEntry: (date, id) => setPlan((prev) => ({ ...prev, [date]: (prev[date] ?? []).filter((e) => e.id !== id) })),
+      syncError,
+      dismissSyncError: () => setSyncError(null),
+
+      addEntry: (date, entry) => {
+        const tempId = newId('e')
+        const position = (plan[date] ?? []).length
+        setPlan((prev) => ({ ...prev, [date]: [...(prev[date] ?? []), { ...entry, id: tempId } as MealEntry] }))
+        if (!supabase || !userId || demo) return
+        insertEntry(supabase, userId, date, entry, position)
+          .then((id) =>
+            setPlan((prev) => {
+              const list = prev[date] ?? []
+              // removed while it was still saving: remove the saved row too
+              if (!list.some((e) => e.id === tempId)) {
+                if (supabase) deleteEntry(supabase, id).catch((e) => console.error('Could not delete entry', e))
+                return prev
+              }
+              return { ...prev, [date]: list.map((e) => (e.id === tempId ? { ...e, id } : e)) }
+            }),
+          )
+          .catch((e) => {
+            console.error('Could not save entry', e)
+            setPlan((prev) => ({ ...prev, [date]: (prev[date] ?? []).filter((x) => x.id !== tempId) }))
+            setSyncError('Could not save that meal, so it was removed. Please try again.')
+          })
+      },
+
+      removeEntry: (date, id) => {
+        const before = plan[date] ?? []
+        setPlan((prev) => ({ ...prev, [date]: (prev[date] ?? []).filter((e) => e.id !== id) }))
+        if (!supabase || !userId || demo || !isDbId(id)) return
+        deleteEntry(supabase, id).catch((e) => {
+          console.error('Could not delete entry', e)
+          const removed = before.find((x) => x.id === id)
+          if (removed) setPlan((prev) => ({ ...prev, [date]: [...(prev[date] ?? []), removed] }))
+          setSyncError('Could not remove that meal. Please try again.')
+        })
+      },
       searchFoods: async (q, signal) => {
         const term = q.trim().toLowerCase()
         const local = foods.filter((f) => f.name.toLowerCase().includes(term))
@@ -189,7 +260,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
         }
       },
     }
-  }, [loading, demo, demoSignedIn, session, savedProfile, foods, recipes, plan, selectedDate, userId])
+  }, [loading, demo, demoSignedIn, session, savedProfile, foods, recipes, plan, selectedDate, userId, syncError])
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }

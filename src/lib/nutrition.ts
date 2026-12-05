@@ -10,6 +10,7 @@ export const ZERO: Macros = { kcal: 0, protein: 0, carbs: 0, fat: 0 }
 
 /** 6.1 Portion: value per 100 g × grams / 100 */
 export function scale(per100g: Macros, grams: number): Macros {
+  if (!(grams > 0)) return ZERO
   const f = grams / 100
   return { kcal: per100g.kcal * f, protein: per100g.protein * f, carbs: per100g.carbs * f, fat: per100g.fat * f }
 }
@@ -81,6 +82,18 @@ export function dailyTarget(p: Profile, proteinPerKg = 2.0, fatShare = 0.25): Ma
   const fat = (kcal * fatShare) / 9
   const carbs = Math.max(0, (kcal - protein * 4 - fat * 9) / 4)
   return { kcal, protein, carbs, fat }
+}
+
+/**
+ * Safety checks from roadmap 9.3. Returns a message to show, or null.
+ * The app is a calculator, not medical advice: it refuses to set targets for minors
+ * and warns when a target would go below the body's resting energy use (BMR).
+ */
+export function targetWarning(p: Profile): string | null {
+  if (p.age < 18) return 'This app gives targets to adults (18+) only. Please talk to a doctor or dietitian.'
+  const t = dailyTarget(p)
+  if (t.kcal < bmr(p)) return `This target (${fmtKcal(t.kcal)} kcal) is below your resting energy use (${fmtKcal(bmr(p))} kcal). Consider a smaller deficit, and talk to a professional before eating this little.`
+  return null
 }
 
 /** Display helpers: kcal as whole numbers, grams with at most one decimal */

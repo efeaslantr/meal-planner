@@ -24,6 +24,7 @@ React 19 · TypeScript · Vite · Tailwind CSS 4 · React Router · vite-plugin-
 ```bash
 npm install
 npm run dev      # http://localhost:5173
+npm test         # nutrition maths tests (Vitest)
 npm run build    # production build in dist/
 ```
 

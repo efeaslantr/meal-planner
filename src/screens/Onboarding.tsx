@@ -4,7 +4,7 @@ import { MacroTiles } from '../components/Macros'
 import { Button, Card, Field, Input, Segmented, Select } from '../components/ui'
 import { ACTIVITY_OPTIONS } from '../data/options'
 import type { ActivityLevel, Profile } from '../data/types'
-import { bmr, dailyTarget, fmtKcal, tdee } from '../lib/nutrition'
+import { bmr, dailyTarget, fmtKcal, targetWarning, tdee } from '../lib/nutrition'
 import { useApp } from '../state/useApp'
 
 
@@ -64,9 +64,11 @@ export function TargetSummary({ profile }: { profile: Profile }) {
   if (!valid) {
     return <p className="text-sm text-slate-500">Enter your details to see a suggested target. This app is for adults (18+).</p>
   }
+  const warning = targetWarning(profile)
   return (
     <div className="space-y-3">
       <MacroTiles m={dailyTarget(profile)} />
+      {warning && <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800 ring-1 ring-amber-200">{warning}</p>}
       <p className="text-xs text-slate-500">
         BMR {fmtKcal(bmr(profile))} kcal · maintenance {fmtKcal(tdee(profile))} kcal. Estimates for information only, not medical
         advice. Talk to a doctor or registered dietitian before changing your diet.

@@ -1,0 +1,44 @@
+import type { ReactNode } from 'react'
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { BareLayout, Layout } from './components/Layout'
+import { AddFood } from './screens/AddFood'
+import { Login } from './screens/Login'
+import { Onboarding } from './screens/Onboarding'
+import { Profile } from './screens/Profile'
+import { RecipeEditor, Recipes } from './screens/Recipes'
+import { Today } from './screens/Today'
+import { Week } from './screens/Week'
+import { AppStateProvider } from './state/AppState'
+import { useApp } from './state/useApp'
+
+/** Sends signed-out users to /login and new users to /onboarding. */
+function Guard({ children }: { children: ReactNode }) {
+  const { signedIn, onboarded } = useApp()
+  if (!signedIn) return <Navigate to="/login" replace />
+  if (!onboarded) return <Navigate to="/onboarding" replace />
+  return children
+}
+
+export default function App() {
+  return (
+    <AppStateProvider>
+      <BrowserRouter>
+        <Routes>
+          <Route element={<BareLayout />}>
+            <Route path="/login" element={<Login />} />
+            <Route path="/onboarding" element={<Onboarding />} />
+            <Route path="/add" element={<Guard><AddFood /></Guard>} />
+            <Route path="/recipes/:id" element={<Guard><RecipeEditor /></Guard>} />
+          </Route>
+          <Route element={<Guard><Layout /></Guard>}>
+            <Route path="/" element={<Today />} />
+            <Route path="/week" element={<Week />} />
+            <Route path="/recipes" element={<Recipes />} />
+            <Route path="/profile" element={<Profile />} />
+          </Route>
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </BrowserRouter>
+    </AppStateProvider>
+  )
+}

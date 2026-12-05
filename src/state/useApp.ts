@@ -27,7 +27,11 @@ export type AppState = {
   setSelectedDate: (d: DateKey) => void
   addEntry: (date: DateKey, entry: Omit<MealEntry, 'id'>) => void
   removeEntry: (date: DateKey, id: string) => void
-  addCustomFood: (food: Omit<Food, 'id' | 'source'>) => Food
+  /** demo: filters sample foods; otherwise your custom foods + USDA search */
+  searchFoods: (q: string, signal?: AbortSignal) => Promise<Food[]>
+  /** turns a picked search result into a saved food (USDA results are cached in the database first) */
+  resolveFood: (food: Food) => Promise<Food>
+  addCustomFood: (food: Omit<Food, 'id' | 'source'>) => Promise<Food>
   saveRecipe: (recipe: Recipe) => void
 }
 

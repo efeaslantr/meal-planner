@@ -5,6 +5,8 @@ import type { DateKey, Food, MealEntry, Profile, Recipe } from '../data/types'
 import { addDays, todayKey } from '../lib/date'
 import { newId } from '../lib/id'
 import { dailyTarget } from '../lib/nutrition'
+import { saveUsda, searchUsda } from '../lib/foodsApi'
+import { insertCustomFood, loadCustomFoods } from '../lib/foodsRepo'
 import { loadProfile, saveProfileAndTarget } from '../lib/profileRepo'
 import { supabase } from '../lib/supabase'
 import { Ctx, type AppState, type AuthResult } from './useApp'
@@ -23,8 +25,9 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   const [sessionChecked, setSessionChecked] = useState(demo)
   // The loaded profile, tagged with the user it belongs to so a stale one is never shown.
   const [loaded, setLoaded] = useState<{ userId: string | null; profile: Profile | null }>({ userId: null, profile: null })
-  const [foods, setFoods] = useState<Food[]>(MOCK_FOODS)
-  const [recipes, setRecipes] = useState<Recipe[]>(MOCK_RECIPES)
+  // Foods the app has loaded so far: sample foods in demo mode, otherwise your custom foods + USDA foods you picked.
+  const [foods, setFoods] = useState<Food[]>(demo ? MOCK_FOODS : [])
+  const [recipes, setRecipes] = useState<Recipe[]>(demo ? MOCK_RECIPES : [])
   const [plan, setPlan] = useState<Record<DateKey, MealEntry[]>>(() => (demo ? mockPlan(todayKey(), addDays) : {}))
   const [selectedDate, setSelectedDate] = useState<DateKey>(todayKey())
 
@@ -44,6 +47,9 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!supabase || !userId) return
     let cancelled = false
+    loadCustomFoods(supabase, userId)
+      .then((custom) => !cancelled && setFoods((prev) => [...custom, ...prev.filter((f) => !custom.some((c) => c.id === f.id))]))
+      .catch((e) => console.error('Could not load custom foods', e))
     loadProfile(supabase, userId)
       .then((p) => !cancelled && setLoaded({ userId, profile: p }))
       .catch((e) => {
@@ -95,6 +101,11 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
         if (supabase) await supabase.auth.signOut()
         setDemoSignedIn(false)
         setLoaded({ userId: null, profile: null })
+        if (!demo) {
+          setFoods([])
+          setRecipes([])
+          setPlan({})
+        }
       },
 
       saveProfile: async (p, consent) => {
@@ -115,8 +126,27 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       addEntry: (date, entry) =>
         setPlan((prev) => ({ ...prev, [date]: [...(prev[date] ?? []), { ...entry, id: newId('e') } as MealEntry] })),
       removeEntry: (date, id) => setPlan((prev) => ({ ...prev, [date]: (prev[date] ?? []).filter((e) => e.id !== id) })),
-      addCustomFood: (food) => {
-        const created: Food = { ...food, id: newId('food'), source: 'custom' }
+      searchFoods: async (q, signal) => {
+        const term = q.trim().toLowerCase()
+        const local = foods.filter((f) => f.name.toLowerCase().includes(term))
+        if (demo || term.length < 2) return term ? local : foods
+        const custom = local.filter((f) => f.source === 'custom')
+        const remote = await searchUsda(term, signal)
+        // already-saved USDA foods replace their search twins so they keep their database id
+        const saved = new Map(foods.filter((f) => f.sourceId).map((f) => [f.sourceId, f]))
+        return [...custom, ...remote.map((r) => (r.sourceId && saved.get(r.sourceId)) || r)]
+      },
+
+      resolveFood: async (food) => {
+        if (!food.id.startsWith('usda:')) return food
+        const saved = await saveUsda(food.sourceId ?? food.id.slice(5))
+        setFoods((prev) => [saved, ...prev.filter((f) => f.id !== saved.id)])
+        return saved
+      },
+
+      addCustomFood: async (food) => {
+        const created: Food =
+          supabase && userId && !demo ? await insertCustomFood(supabase, userId, food) : { ...food, id: newId('food'), source: 'custom' }
         setFoods((prev) => [created, ...prev])
         return created
       },

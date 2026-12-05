@@ -59,7 +59,7 @@ export function Recipes() {
 export function RecipeEditor() {
   const { id } = useParams()
   const navigate = useNavigate()
-  const { recipeMap, foodMap, foods, saveRecipe } = useApp()
+  const { recipeMap, foodMap, saveRecipe } = useApp()
   const existing = id && id !== 'new' ? recipeMap.get(id) : undefined
   const [draft, setDraft] = useState<Recipe>(existing ?? { id: newId('recipe'), name: '', servings: 1, ingredients: [] })
   const [picking, setPicking] = useState(false)
@@ -81,7 +81,6 @@ export function RecipeEditor() {
           <h1 className="text-xl font-bold tracking-tight">Add ingredient</h1>
         </header>
         <FoodPicker
-          foods={foods}
           onPick={(f) => {
             setDraft({ ...draft, ingredients: [...draft.ingredients, { foodId: f.id, grams: 100 }] })
             setPicking(false)

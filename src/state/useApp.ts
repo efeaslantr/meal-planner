@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react'
-import type { DateKey, Food, Macros, MealEntry, Profile, Recipe } from '../data/types'
+import type { DateKey, Food, Macros, MealEntry, NewMealEntry, Profile, Recipe } from '../data/types'
 
 export type AuthMode = 'signin' | 'signup'
 export type AuthResult = { ok: true; needsEmailConfirm?: boolean } | { ok: false; message: string }
@@ -27,7 +27,11 @@ export type AppState = {
   /** saves profile + today's target; consent = true only from onboarding */
   saveProfile: (p: Profile, consent: boolean) => Promise<{ ok: true } | { ok: false; message: string }>
   setSelectedDate: (d: DateKey) => void
-  addEntry: (date: DateKey, entry: Omit<MealEntry, 'id'>) => void
+  /** last failed save/load of the meal plan, shown as a banner */
+  syncError: string | null
+  dismissSyncError: () => void
+  /** shows the entry at once, then saves it; undone with syncError if saving fails */
+  addEntry: (date: DateKey, entry: NewMealEntry) => void
   removeEntry: (date: DateKey, id: string) => void
   /** demo: filters sample foods; otherwise your custom foods + USDA search */
   searchFoods: (q: string, signal?: AbortSignal) => Promise<Food[]>

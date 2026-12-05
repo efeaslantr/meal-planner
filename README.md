@@ -2,7 +2,7 @@
 
 Plan your daily and weekly meals and see calories, protein, carbs and fat add up as you go. Built for people who train or diet.
 
-> Status: **Phase E, saved recipes.** Accounts, profiles, targets, foods and recipes are stored in Supabase, and food search uses USDA FoodData Central. The meal plan still lives in the browser; it moves to the database in phase F.
+> Status: **Phase F, saved meal plan.** Accounts, profiles, targets, foods, recipes and the meal plan are all stored in Supabase, and food search uses USDA FoodData Central. Next: phase G (tests, privacy pages, data export, account delete).
 
 ## Features in this phase
 

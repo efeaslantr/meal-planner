@@ -4,18 +4,28 @@ import { useNavigate } from 'react-router-dom'
 import { Button, Card, PageTitle } from '../components/ui'
 import type { Profile as ProfileT } from '../data/types'
 import { useApp } from '../state/useApp'
+import { isProfileValid } from '../lib/profile'
 import { ProfileForm, TargetSummary } from './Onboarding'
 
 export function Profile() {
-  const { profile, updateProfile, signOut } = useApp()
+  const { profile, saveProfile, signOut, email, demo } = useApp()
   const navigate = useNavigate()
   const [draft, setDraft] = useState<ProfileT>(profile)
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
   const dirty = JSON.stringify(draft) !== JSON.stringify(profile)
-  const valid = draft.age >= 18 && draft.heightCm > 0 && draft.weightKg > 0
+
+  async function save() {
+    setBusy(true)
+    setMsg(null)
+    const res = await saveProfile(draft, false)
+    setBusy(false)
+    setMsg(res.ok ? { ok: true, text: 'Saved. Your new target applies from today.' } : { ok: false, text: res.message })
+  }
 
   return (
     <div className="space-y-4">
-      <PageTitle title="Profile" subtitle="Your details and daily target" />
+      <PageTitle title="Profile" subtitle={demo ? 'Demo mode' : (email ?? undefined)} />
 
       <Card>
         <ProfileForm value={draft} onChange={setDraft} />
@@ -26,8 +36,11 @@ export function Profile() {
         <TargetSummary profile={draft} />
       </Card>
 
-      <Button full disabled={!dirty || !valid} onClick={() => updateProfile(draft)}>
-        Save changes
+      {msg && (
+        <p className={`rounded-xl p-3 text-sm ring-1 ${msg.ok ? 'bg-brand-50 text-brand-700 ring-brand-100' : 'bg-rose-50 text-rose-700 ring-rose-200'}`}>{msg.text}</p>
+      )}
+      <Button full disabled={!dirty || !isProfileValid(draft) || busy} onClick={save}>
+        {busy ? 'Saving…' : 'Save changes'}
       </Button>
 
       <Card className="space-y-2">
@@ -39,14 +52,14 @@ export function Profile() {
         <Button variant="danger" full disabled title="Available in phase G">
           <ShieldAlert size={18} /> Delete account
         </Button>
-        <p className="text-xs text-slate-400">Export and delete arrive with the real database.</p>
+        <p className="text-xs text-slate-400">Export and delete are coming in a later update.</p>
       </Card>
 
       <Button
         variant="ghost"
         full
-        onClick={() => {
-          signOut()
+        onClick={async () => {
+          await signOut()
           navigate('/login')
         }}
       >

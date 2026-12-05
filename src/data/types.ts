@@ -41,6 +41,9 @@ export type ActivityLevel = 'sedentary' | 'light' | 'moderate' | 'very' | 'extra
 export type Profile = {
   name: string
   sex: 'male' | 'female'
+  /** "YYYY-MM-DD"; stored in the database */
+  birthDate: string
+  /** whole years, derived from birthDate (see ageFrom) */
   age: number
   heightCm: number
   weightKg: number

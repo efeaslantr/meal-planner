@@ -1,27 +1,73 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import type { Session } from '@supabase/supabase-js'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { MOCK_FOODS, MOCK_PROFILE, MOCK_RECIPES, mockPlan } from '../data/mock'
 import type { DateKey, Food, MealEntry, Profile, Recipe } from '../data/types'
-import { dailyTarget } from '../lib/nutrition'
 import { addDays, todayKey } from '../lib/date'
 import { newId } from '../lib/id'
-import { Ctx, type AppState } from './useApp'
+import { dailyTarget } from '../lib/nutrition'
+import { loadProfile, saveProfileAndTarget } from '../lib/profileRepo'
+import { supabase } from '../lib/supabase'
+import { Ctx, type AppState, type AuthResult } from './useApp'
 
-/** In-memory app state for the phase A prototype. Phase C replaces this with Supabase. */
+const EMPTY_PROFILE: Profile = { name: '', sex: 'male', birthDate: '', age: 0, heightCm: 0, weightKg: 0, activity: 'moderate', goal: 'maintain' }
+
+/**
+ * App state. Accounts and profiles live in Supabase (phase C).
+ * Foods, recipes and the meal plan are still in memory; they move to the database in phases D–F.
+ * Without Supabase env vars the whole app runs in demo mode on sample data.
+ */
 export function AppStateProvider({ children }: { children: ReactNode }) {
-  const [signedIn, setSignedIn] = useState(false)
-  const [onboarded, setOnboarded] = useState(false)
-  const [profile, setProfile] = useState<Profile>(MOCK_PROFILE)
+  const demo = supabase === null
+  const [session, setSession] = useState<Session | null>(null)
+  const [demoSignedIn, setDemoSignedIn] = useState(false)
+  const [sessionChecked, setSessionChecked] = useState(demo)
+  // The loaded profile, tagged with the user it belongs to so a stale one is never shown.
+  const [loaded, setLoaded] = useState<{ userId: string | null; profile: Profile | null }>({ userId: null, profile: null })
   const [foods, setFoods] = useState<Food[]>(MOCK_FOODS)
   const [recipes, setRecipes] = useState<Recipe[]>(MOCK_RECIPES)
-  const [plan, setPlan] = useState<Record<DateKey, MealEntry[]>>(() => mockPlan(todayKey(), addDays))
+  const [plan, setPlan] = useState<Record<DateKey, MealEntry[]>>(() => (demo ? mockPlan(todayKey(), addDays) : {}))
   const [selectedDate, setSelectedDate] = useState<DateKey>(todayKey())
+
+  // Follow the Supabase session (sign in, sign out, token refresh, other tabs).
+  useEffect(() => {
+    if (!supabase) return
+    supabase.auth.getSession().then(({ data }) => {
+      setSession(data.session)
+      setSessionChecked(true)
+    })
+    const { data: sub } = supabase.auth.onAuthStateChange((_event, s) => setSession(s))
+    return () => sub.subscription.unsubscribe()
+  }, [])
+
+  // Load the profile whenever the signed-in user changes.
+  const userId = demo ? 'demo' : (session?.user.id ?? null)
+  useEffect(() => {
+    if (!supabase || !userId) return
+    let cancelled = false
+    loadProfile(supabase, userId)
+      .then((p) => !cancelled && setLoaded({ userId, profile: p }))
+      .catch((e) => {
+        console.error('Could not load profile', e)
+        if (!cancelled) setLoaded({ userId, profile: null })
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [userId])
+
+  const savedProfile = loaded.userId === userId ? loaded.profile : null
+  const loading = !sessionChecked || (!demo && userId !== null && loaded.userId !== userId)
 
   const value = useMemo<AppState>(() => {
     const foodMap = new Map(foods.map((f) => [f.id, f]))
     const recipeMap = new Map(recipes.map((r) => [r.id, r]))
+    const profile = savedProfile ?? (demo ? MOCK_PROFILE : EMPTY_PROFILE)
     return {
-      signedIn,
-      onboarded,
+      loading,
+      demo,
+      signedIn: demo ? demoSignedIn : session !== null,
+      email: session?.user.email ?? null,
+      onboarded: savedProfile !== null,
       profile,
       foods,
       recipes,
@@ -30,16 +76,41 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       foodMap,
       recipeMap,
       target: dailyTarget(profile),
-      signIn: () => setSignedIn(true),
-      signOut: () => {
-        setSignedIn(false)
-        setOnboarded(false)
+
+      authenticate: async (mode, email, password): Promise<AuthResult> => {
+        if (!supabase) {
+          setDemoSignedIn(true)
+          return { ok: true }
+        }
+        if (mode === 'signup') {
+          const { data, error } = await supabase.auth.signUp({ email, password, options: { emailRedirectTo: window.location.origin } })
+          if (error) return { ok: false, message: error.message }
+          return { ok: true, needsEmailConfirm: data.session === null }
+        }
+        const { error } = await supabase.auth.signInWithPassword({ email, password })
+        return error ? { ok: false, message: error.message } : { ok: true }
       },
-      completeOnboarding: (p) => {
-        setProfile(p)
-        setOnboarded(true)
+
+      signOut: async () => {
+        if (supabase) await supabase.auth.signOut()
+        setDemoSignedIn(false)
+        setLoaded({ userId: null, profile: null })
       },
-      updateProfile: setProfile,
+
+      saveProfile: async (p, consent) => {
+        if (!supabase || !userId || demo) {
+          setLoaded({ userId, profile: p })
+          return { ok: true }
+        }
+        try {
+          await saveProfileAndTarget(supabase, userId, p, dailyTarget(p), consent)
+          setLoaded({ userId, profile: p })
+          return { ok: true }
+        } catch (e) {
+          return { ok: false, message: e instanceof Error ? e.message : 'Could not save. Please try again.' }
+        }
+      },
+
       setSelectedDate,
       addEntry: (date, entry) =>
         setPlan((prev) => ({ ...prev, [date]: [...(prev[date] ?? []), { ...entry, id: newId('e') } as MealEntry] })),
@@ -52,7 +123,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       saveRecipe: (recipe) =>
         setRecipes((prev) => (prev.some((r) => r.id === recipe.id) ? prev.map((r) => (r.id === recipe.id ? recipe : r)) : [recipe, ...prev])),
     }
-  }, [signedIn, onboarded, profile, foods, recipes, plan, selectedDate])
+  }, [loading, demo, demoSignedIn, session, savedProfile, foods, recipes, plan, selectedDate, userId])
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }

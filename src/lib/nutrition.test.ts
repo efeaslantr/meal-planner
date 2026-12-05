@@ -10,7 +10,7 @@ const recipes = new Map(MOCK_RECIPES.map((r) => [r.id, r]))
 const chicken = foods.get('chicken-breast') as Food
 const lentilSoup = recipes.get('lentil-soup') as Recipe
 
-const roadmapAthlete: Profile = { name: 'Test', sex: 'male', age: 25, heightCm: 180, weightKg: 80, activity: 'moderate', goal: 'cut' }
+const roadmapAthlete: Profile = { name: 'Test', sex: 'male', birthDate: '2001-06-15', age: 25, heightCm: 180, weightKg: 80, activity: 'moderate', goal: 'cut' }
 
 describe('6.1 portion', () => {
   it('150 g chicken breast = 247.5 kcal, 46.5 g protein, 0 g carbs, 5.4 g fat', () => {

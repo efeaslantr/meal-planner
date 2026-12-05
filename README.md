@@ -2,7 +2,7 @@
 
 Plan your daily and weekly meals and see calories, protein, carbs and fat add up as you go. Built for people who train or diet.
 
-> Status: **Phase A, clickable prototype.** Screens and calculations work with sample data in the browser. Accounts, a real database and USDA food search arrive in later phases.
+> Status: **Phase C, accounts and database.** Sign-up, sign-in and your profile and daily target are stored in Supabase. Foods, recipes and the meal plan still use sample data in the browser; they move to the database in the next phases.
 
 ## Features in this phase
 
@@ -27,6 +27,14 @@ npm run dev      # http://localhost:5173
 npm test         # nutrition maths tests (Vitest)
 npm run build    # production build in dist/
 ```
+
+## Database (Supabase)
+
+1. Create a Supabase project (EU region).
+2. In **SQL Editor**, run `supabase/migrations/0001_init.sql` once. It creates every table with Row Level Security, so each user can only read and change their own rows.
+3. Copy `.env.example` to `.env.local` and fill in the Project URL and anon key. Without them the app runs in **demo mode** on sample data.
+
+`supabase/tests/rls_check.sql` checks the security rules on a local Postgres.
 
 ## Deployment
 

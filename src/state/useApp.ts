@@ -4,6 +4,8 @@ import type { DateKey, Food, Macros, MealEntry, Profile, Recipe } from '../data/
 export type AuthMode = 'signin' | 'signup'
 export type AuthResult = { ok: true; needsEmailConfirm?: boolean } | { ok: false; message: string }
 
+export type Result = { ok: true } | { ok: false; message: string }
+
 export type AppState = {
   /** true while the session and profile are being loaded */
   loading: boolean
@@ -32,7 +34,9 @@ export type AppState = {
   /** turns a picked search result into a saved food (USDA results are cached in the database first) */
   resolveFood: (food: Food) => Promise<Food>
   addCustomFood: (food: Omit<Food, 'id' | 'source'>) => Promise<Food>
-  saveRecipe: (recipe: Recipe) => void
+  /** creates or updates a recipe (in the database when signed in) */
+  saveRecipe: (recipe: Recipe) => Promise<Result>
+  deleteRecipe: (id: string) => Promise<Result>
 }
 
 export const Ctx = createContext<AppState | null>(null)

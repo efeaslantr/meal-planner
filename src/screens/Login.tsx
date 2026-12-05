@@ -1,3 +1,4 @@
+import { LegalLinks } from './Legal'
 import { useState, type FormEvent } from 'react'
 import { Navigate } from 'react-router-dom'
 import { Button, Field, Input, Segmented } from '../components/ui'
@@ -79,6 +80,7 @@ export function Login() {
         </Button>
         {demo && <p className="text-center text-xs text-slate-500">Demo mode: no database connected, any email and password will work.</p>}
       </form>
+      <LegalLinks className="mt-8" />
     </div>
   )
 }

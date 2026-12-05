@@ -26,6 +26,10 @@ export type AppState = {
   signOut: () => Promise<void>
   /** saves profile + today's target; consent = true only from onboarding */
   saveProfile: (p: Profile, consent: boolean) => Promise<{ ok: true } | { ok: false; message: string }>
+  /** everything stored about you, as one object (downloaded as JSON) */
+  exportData: () => Promise<unknown>
+  /** deletes the account and all its data, then signs out */
+  deleteAccount: () => Promise<Result>
   setSelectedDate: (d: DateKey) => void
   /** last failed save/load of the meal plan, shown as a banner */
   syncError: string | null

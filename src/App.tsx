@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { BareLayout, Layout } from './components/Layout'
 import { AddFood } from './screens/AddFood'
+import { Disclaimer, Privacy } from './screens/Legal'
 import { Login } from './screens/Login'
 import { Onboarding } from './screens/Onboarding'
 import { Profile } from './screens/Profile'
@@ -36,6 +37,8 @@ export default function App() {
           <Route element={<BareLayout />}>
             <Route path="/login" element={<Login />} />
             <Route path="/onboarding" element={<Onboarding />} />
+            <Route path="/privacy" element={<Privacy />} />
+            <Route path="/disclaimer" element={<Disclaimer />} />
             <Route path="/add" element={<Guard><AddFood /></Guard>} />
             <Route path="/recipes/:id" element={<Guard><RecipeEditor /></Guard>} />
           </Route>

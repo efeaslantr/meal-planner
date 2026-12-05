@@ -1,18 +1,24 @@
 import { Download, LogOut, ShieldAlert } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Button, Card, PageTitle } from '../components/ui'
+import { Button, Card, Field, Input, PageTitle } from '../components/ui'
+import { downloadJson } from '../lib/accountRepo'
+import { todayKey } from '../lib/date'
+import { LegalLinks } from './Legal'
 import type { Profile as ProfileT } from '../data/types'
 import { useApp } from '../state/useApp'
 import { isProfileValid } from '../lib/profile'
 import { ProfileForm, TargetSummary } from './Onboarding'
 
 export function Profile() {
-  const { profile, saveProfile, signOut, email, demo } = useApp()
+  const { profile, saveProfile, signOut, email, demo, exportData, deleteAccount } = useApp()
   const navigate = useNavigate()
   const [draft, setDraft] = useState<ProfileT>(profile)
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
+  const [dataMsg, setDataMsg] = useState<string | null>(null)
+  const [deleting, setDeleting] = useState(false)
+  const [confirmText, setConfirmText] = useState('')
   const dirty = JSON.stringify(draft) !== JSON.stringify(profile)
 
   async function save() {
@@ -21,6 +27,26 @@ export function Profile() {
     const res = await saveProfile(draft, false)
     setBusy(false)
     setMsg(res.ok ? { ok: true, text: 'Saved. Your new target applies from today.' } : { ok: false, text: res.message })
+  }
+
+  async function onExport() {
+    setBusy(true)
+    setDataMsg(null)
+    try {
+      downloadJson(`meal-planner-export-${todayKey()}.json`, await exportData())
+    } catch (e) {
+      setDataMsg(e instanceof Error ? e.message : 'Could not export. Please try again.')
+    }
+    setBusy(false)
+  }
+
+  async function onDelete() {
+    setBusy(true)
+    setDataMsg(null)
+    const res = await deleteAccount()
+    setBusy(false)
+    if (res.ok) navigate('/login', { replace: true })
+    else setDataMsg(res.message)
   }
 
   return (
@@ -46,13 +72,36 @@ export function Profile() {
       <Card className="space-y-2">
         <h2 className="font-semibold">Your data</h2>
         <p className="text-sm text-slate-500">You can download or delete everything you have entered at any time.</p>
-        <Button variant="secondary" full disabled title="Available in phase G">
+        <Button variant="secondary" full disabled={busy} onClick={onExport}>
           <Download size={18} /> Export my data
         </Button>
-        <Button variant="danger" full disabled title="Available in phase G">
-          <ShieldAlert size={18} /> Delete account
-        </Button>
-        <p className="text-xs text-slate-400">Export and delete are coming in a later update.</p>
+        {!deleting ? (
+          <Button variant="danger" full disabled={busy} onClick={() => setDeleting(true)}>
+            <ShieldAlert size={18} /> Delete account
+          </Button>
+        ) : (
+          <div className="space-y-3 rounded-xl bg-rose-50 p-3 ring-1 ring-rose-200">
+            <p className="text-sm text-rose-800">
+              This permanently deletes your account, profile, custom foods, recipes and meal plan. It cannot be undone. Export your data first if you
+              want a copy.
+            </p>
+            <Field label='Type DELETE to confirm'>
+              <Input value={confirmText} onChange={(e) => setConfirmText(e.target.value)} autoComplete="off" aria-label="Type DELETE to confirm" />
+            </Field>
+            <div className="flex gap-2">
+              <Button variant="secondary" full disabled={busy} onClick={() => {
+                  setDeleting(false)
+                  setConfirmText('')
+                }}>
+                Cancel
+              </Button>
+              <Button variant="danger" full disabled={busy || confirmText !== 'DELETE'} onClick={onDelete}>
+                {busy ? 'Deleting…' : 'Delete forever'}
+              </Button>
+            </div>
+          </div>
+        )}
+        {dataMsg && <p className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700 ring-1 ring-rose-200">{dataMsg}</p>}
       </Card>
 
       <Button
@@ -65,6 +114,7 @@ export function Profile() {
       >
         <LogOut size={18} /> Sign out
       </Button>
+      <LegalLinks />
     </div>
   )
 }

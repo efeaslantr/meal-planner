@@ -7,6 +7,7 @@ import { newId } from '../lib/id'
 import { dailyTarget } from '../lib/nutrition'
 import { saveUsda, searchUsda } from '../lib/foodsApi'
 import { insertCustomFood, loadCustomFoods } from '../lib/foodsRepo'
+import { deleteAccountRequest, exportAccount } from '../lib/accountRepo'
 import { deleteEntry, insertEntry, loadPlan } from '../lib/planRepo'
 import { loadProfile, saveProfileAndTarget } from '../lib/profileRepo'
 import { deleteRecipeRow, loadRecipes, saveRecipeRow } from '../lib/recipesRepo'
@@ -158,6 +159,32 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
           setPlan({})
           setSyncError(null)
           loadedWeeks.current = { userId: null, weeks: new Set() }
+        }
+      },
+
+      exportData: async () => {
+        if (!supabase || !userId || demo) return { exportedAt: new Date().toISOString(), demo: true, profile: savedProfile, foods, recipes, plan }
+        return exportAccount(supabase, userId, session?.user.email ?? null)
+      },
+
+      deleteAccount: async () => {
+        try {
+          if (supabase && !demo) {
+            const token = session?.access_token
+            if (!token) return { ok: false, message: 'Please sign in again.' }
+            await deleteAccountRequest(token)
+            await supabase.auth.signOut().catch(() => undefined)
+          }
+          setDemoSignedIn(false)
+          setLoaded({ userId: null, profile: null })
+          setFoods(demo ? MOCK_FOODS : [])
+          setRecipes(demo ? MOCK_RECIPES : [])
+          setPlan({})
+          setSyncError(null)
+          loadedWeeks.current = { userId: null, weeks: new Set() }
+          return { ok: true }
+        } catch (e) {
+          return { ok: false, message: e instanceof Error ? e.message : 'Could not delete the account. Please try again.' }
         }
       },
 

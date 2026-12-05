@@ -161,3 +161,7 @@ vite.config.ts.timestamp-*
 !.vscode/extensions.json
 .idea
 .DS_Store
+
+# Playwright
+test-results/
+playwright-report/

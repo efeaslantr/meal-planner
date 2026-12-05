@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Navigate, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { MacroTiles } from '../components/Macros'
 import { Button, Card, Field, Input, Segmented, Select } from '../components/ui'
 import { ACTIVITY_OPTIONS } from '../data/options'
@@ -116,7 +116,15 @@ export function Onboarding() {
       <label className="mt-6 flex items-start gap-3 text-sm text-slate-600">
         <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-brand-600" />
         <span>
-          I agree that this app stores my body measurements and goal to calculate my targets. Only I can see them.
+          I agree that this app stores my body measurements and goal to calculate my targets. Only I can see them. I have read the{' '}
+          <Link to="/privacy" className="font-medium text-brand-700 underline">
+            privacy policy
+          </Link>{' '}
+          and{' '}
+          <Link to="/disclaimer" className="font-medium text-brand-700 underline">
+            health disclaimer
+          </Link>
+          .
         </span>
       </label>
       {error && <p className="mt-4 rounded-xl bg-rose-50 p-3 text-sm text-rose-700 ring-1 ring-rose-200">{error}</p>}

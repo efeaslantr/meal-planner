@@ -8,6 +8,7 @@ import { dailyTarget } from '../lib/nutrition'
 import { saveUsda, searchUsda } from '../lib/foodsApi'
 import { insertCustomFood, loadCustomFoods } from '../lib/foodsRepo'
 import { loadProfile, saveProfileAndTarget } from '../lib/profileRepo'
+import { deleteRecipeRow, loadRecipes, saveRecipeRow } from '../lib/recipesRepo'
 import { supabase } from '../lib/supabase'
 import { Ctx, type AppState, type AuthResult } from './useApp'
 
@@ -15,9 +16,17 @@ const EMPTY_PROFILE: Profile = { name: '', sex: 'male', birthDate: '', age: 0, h
 
 /**
  * App state. Accounts and profiles live in Supabase (phase C).
- * Foods, recipes and the meal plan are still in memory; they move to the database in phases D–F.
+ * Custom foods, saved USDA foods (phase D) and recipes (phase E) live in the database too.
+ * The meal plan is still in memory; it moves to the database in phase F.
  * Without Supabase env vars the whole app runs in demo mode on sample data.
  */
+/** Adds foods that are not loaded yet (by id), keeping the ones already there. */
+function mergeFoods(prev: Food[], more: Food[]): Food[] {
+  const known = new Set(prev.map((f) => f.id))
+  const added = new Map(more.filter((f) => !known.has(f.id)).map((f) => [f.id, f]))
+  return added.size ? [...prev, ...added.values()] : prev
+}
+
 export function AppStateProvider({ children }: { children: ReactNode }) {
   const demo = supabase === null
   const [session, setSession] = useState<Session | null>(null)
@@ -50,6 +59,14 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     loadCustomFoods(supabase, userId)
       .then((custom) => !cancelled && setFoods((prev) => [...custom, ...prev.filter((f) => !custom.some((c) => c.id === f.id))]))
       .catch((e) => console.error('Could not load custom foods', e))
+    loadRecipes(supabase, userId)
+      .then(({ recipes: saved, foods: used }) => {
+        if (cancelled) return
+        setRecipes(saved)
+        // the foods inside recipes are needed to compute their macros
+        setFoods((prev) => mergeFoods(prev, used))
+      })
+      .catch((e) => console.error('Could not load recipes', e))
     loadProfile(supabase, userId)
       .then((p) => !cancelled && setLoaded({ userId, profile: p }))
       .catch((e) => {
@@ -150,8 +167,27 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
         setFoods((prev) => [created, ...prev])
         return created
       },
-      saveRecipe: (recipe) =>
-        setRecipes((prev) => (prev.some((r) => r.id === recipe.id) ? prev.map((r) => (r.id === recipe.id ? recipe : r)) : [recipe, ...prev])),
+      saveRecipe: async (recipe) => {
+        try {
+          const saved = supabase && userId && !demo ? await saveRecipeRow(supabase, userId, recipe) : recipe
+          setRecipes((prev) => [saved, ...prev.filter((r) => r.id !== recipe.id && r.id !== saved.id)])
+          return { ok: true }
+        } catch (e) {
+          return { ok: false, message: e instanceof Error ? e.message : 'Could not save the recipe. Please try again.' }
+        }
+      },
+
+      deleteRecipe: async (id) => {
+        try {
+          if (supabase && userId && !demo) await deleteRecipeRow(supabase, id)
+          setRecipes((prev) => prev.filter((r) => r.id !== id))
+          // same as the database: logged servings of this recipe go with it
+          setPlan((prev) => Object.fromEntries(Object.entries(prev).map(([d, list]) => [d, list.filter((e) => !(e.kind === 'recipe' && e.recipeId === id))])))
+          return { ok: true }
+        } catch (e) {
+          return { ok: false, message: e instanceof Error ? e.message : 'Could not delete the recipe. Please try again.' }
+        }
+      },
     }
   }, [loading, demo, demoSignedIn, session, savedProfile, foods, recipes, plan, selectedDate, userId])
 

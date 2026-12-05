@@ -58,11 +58,50 @@ export function Recipes() {
 
 export function RecipeEditor() {
   const { id } = useParams()
-  const navigate = useNavigate()
-  const { recipeMap, foodMap, saveRecipe } = useApp()
+  const { recipeMap } = useApp()
   const existing = id && id !== 'new' ? recipeMap.get(id) : undefined
+  // Opening /recipes/12 directly: recipes may still be loading from the database.
+  if (id && id !== 'new' && !existing) {
+    return (
+      <div className="space-y-3 text-sm text-slate-500">
+        <p>Recipe not found yet. It may still be loading.</p>
+        <Link to="/recipes" className="font-semibold text-brand-700">
+          Back to recipes
+        </Link>
+      </div>
+    )
+  }
+  return <Editor key={existing?.id ?? 'new'} existing={existing} />
+}
+
+function Editor({ existing }: { existing?: Recipe }) {
+  const navigate = useNavigate()
+  const { foodMap, saveRecipe, deleteRecipe } = useApp()
   const [draft, setDraft] = useState<Recipe>(existing ?? { id: newId('recipe'), name: '', servings: 1, ingredients: [] })
   const [picking, setPicking] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [confirmDelete, setConfirmDelete] = useState(false)
+
+  const onSave = async () => {
+    setBusy(true)
+    setError(null)
+    const res = await saveRecipe({ ...draft, name: draft.name.trim() })
+    setBusy(false)
+    if (res.ok) navigate('/recipes')
+    else setError(res.message)
+  }
+
+  const onDelete = async () => {
+    if (!existing) return
+    if (!confirmDelete) return setConfirmDelete(true)
+    setBusy(true)
+    setError(null)
+    const res = await deleteRecipe(existing.id)
+    setBusy(false)
+    if (res.ok) navigate('/recipes')
+    else setError(res.message)
+  }
 
   const total = recipeTotal(draft, foodMap)
   const one = perServing(draft, foodMap)
@@ -159,16 +198,22 @@ export function RecipeEditor() {
         </p>
       </Card>
 
-      <Button
-        full
-        disabled={!valid}
-        onClick={() => {
-          saveRecipe({ ...draft, name: draft.name.trim() })
-          navigate('/recipes')
-        }}
-      >
-        Save recipe
+      {error && (
+        <p role="alert" className="rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-700">
+          {error}
+        </p>
+      )}
+
+      <Button full disabled={!valid || busy} onClick={onSave}>
+        {busy ? 'Saving…' : 'Save recipe'}
       </Button>
+
+      {existing && (
+        <Button variant="danger" full disabled={busy} onClick={onDelete}>
+          <Trash2 size={18} /> {confirmDelete ? 'Tap again to delete for good' : 'Delete recipe'}
+        </Button>
+      )}
+      {confirmDelete && <p className="text-center text-xs text-slate-500">Meals where you logged this recipe will be removed too.</p>}
     </div>
   )
 }

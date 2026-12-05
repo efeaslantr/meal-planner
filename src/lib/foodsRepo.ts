@@ -3,7 +3,7 @@ import type { Food } from '../data/types'
 
 /** Reads and writes rows in the `foods` and `food_portions` tables. */
 
-type FoodRow = {
+export type FoodRow = {
   id: number
   source: 'usda' | 'off' | 'custom'
   source_id: string | null

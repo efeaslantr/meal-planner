@@ -13,6 +13,8 @@ export type AppState = {
   demo: boolean
   signedIn: boolean
   email: string | null
+  /** signed in without email (Supabase anonymous sign-in): data is saved, but only on this browser */
+  guest: boolean
   onboarded: boolean
   profile: Profile
   foods: Food[]
@@ -23,6 +25,8 @@ export type AppState = {
   recipeMap: Map<string, Recipe>
   target: Macros
   authenticate: (mode: AuthMode, email: string, password: string) => Promise<AuthResult>
+  /** starts a guest account: no email or password needed */
+  signInAsGuest: () => Promise<AuthResult>
   signOut: () => Promise<void>
   /** saves profile + today's target; consent = true only from onboarding */
   saveProfile: (p: Profile, consent: boolean) => Promise<{ ok: true } | { ok: false; message: string }>

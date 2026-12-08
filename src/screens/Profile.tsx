@@ -11,7 +11,7 @@ import { isProfileValid } from '../lib/profile'
 import { ProfileForm, TargetSummary } from './Onboarding'
 
 export function Profile() {
-  const { profile, saveProfile, signOut, email, demo, exportData, deleteAccount } = useApp()
+  const { profile, saveProfile, signOut, email, guest, demo, exportData, deleteAccount } = useApp()
   const navigate = useNavigate()
   const [draft, setDraft] = useState<ProfileT>(profile)
   const [busy, setBusy] = useState(false)
@@ -51,7 +51,12 @@ export function Profile() {
 
   return (
     <div className="space-y-4">
-      <PageTitle title="Profile" subtitle={demo ? 'Demo mode' : (email ?? undefined)} />
+      <PageTitle title="Profile" subtitle={demo ? 'Demo mode' : guest ? 'Guest account' : (email ?? undefined)} />
+      {guest && (
+        <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800 ring-1 ring-amber-200">
+          You are using a guest account. If you sign out or clear this browser&apos;s data, you can&apos;t get back into it.
+        </p>
+      )}
 
       <Card>
         <ProfileForm value={draft} onChange={setDraft} />

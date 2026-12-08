@@ -84,3 +84,9 @@ test('export downloads a JSON file and delete needs the word DELETE', async ({ p
   await confirm.click()
   await expect(page).toHaveURL(/\/login/)
 })
+
+test('guests can start without an email', async ({ page }) => {
+  await page.goto('/login')
+  await page.getByRole('button', { name: 'Continue as guest' }).click()
+  await expect(page).toHaveURL(/\/onboarding/)
+})

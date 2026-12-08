@@ -38,7 +38,7 @@ export function Privacy() {
       <H>What we store</H>
       <ul className="list-disc space-y-1 pl-5">
         <li>
-          <b>Account:</b> your email address and a securely hashed password.
+          <b>Account:</b> your email address and a securely hashed password. A guest account has neither; it only lives in this browser.
         </li>
         <li>
           <b>Profile (health data):</b> sex, date of birth, height, weight, activity level and goal, plus the daily targets calculated from them.

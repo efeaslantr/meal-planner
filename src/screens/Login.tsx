@@ -5,7 +5,7 @@ import { Button, Field, Input, Segmented } from '../components/ui'
 import { useApp, type AuthMode } from '../state/useApp'
 
 export function Login() {
-  const { authenticate, signedIn, onboarded, demo, loading } = useApp()
+  const { authenticate, signInAsGuest, signedIn, onboarded, demo, loading } = useApp()
   const [mode, setMode] = useState<AuthMode>('signup')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -28,6 +28,14 @@ export function Login() {
     setBusy(false)
     if (!res.ok) setError(res.message)
     else if (res.needsEmailConfirm) setCheckEmail(true)
+  }
+
+  async function guest() {
+    setError(null)
+    setBusy(true)
+    const res = await signInAsGuest()
+    setBusy(false)
+    if (!res.ok) setError(res.message)
   }
 
   if (checkEmail) {
@@ -80,6 +88,13 @@ export function Login() {
         </Button>
         {demo && <p className="text-center text-xs text-slate-500">Demo mode: no database connected, any email and password will work.</p>}
       </form>
+      <div className="my-5 flex items-center gap-3 text-xs text-slate-400">
+        <span className="h-px flex-1 bg-slate-200" /> or <span className="h-px flex-1 bg-slate-200" />
+      </div>
+      <Button variant="secondary" full disabled={busy} onClick={guest}>
+        Continue as guest
+      </Button>
+      <p className="mt-2 text-center text-xs text-slate-500">No email needed. Your data is kept on this browser only.</p>
       <LegalLinks className="mt-8" />
     </div>
   )

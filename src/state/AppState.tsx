@@ -125,6 +125,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       demo,
       signedIn: demo ? demoSignedIn : session !== null,
       email: session?.user.email ?? null,
+      guest: session?.user.is_anonymous ?? false,
       onboarded: savedProfile !== null,
       profile,
       foods,
@@ -147,6 +148,17 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
         }
         const { error } = await supabase.auth.signInWithPassword({ email, password })
         return error ? { ok: false, message: error.message } : { ok: true }
+      },
+
+      signInAsGuest: async (): Promise<AuthResult> => {
+        if (!supabase) {
+          setDemoSignedIn(true)
+          return { ok: true }
+        }
+        const { error } = await supabase.auth.signInAnonymously()
+        if (!error) return { ok: true }
+        if (/anonymous/i.test(error.message)) return { ok: false, message: 'Guest access is turned off right now. Please sign up with email.' }
+        return { ok: false, message: error.message }
       },
 
       signOut: async () => {
